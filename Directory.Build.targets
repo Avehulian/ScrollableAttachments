@@ -1,0 +1,60 @@
+<Project>
+    <PropertyGroup>
+        <GeneratedModInfoPath Condition="'$(GeneratedModInfoPath)' == ''">$(IntermediateOutputPath)Generated\ModInfo.g.cs</GeneratedModInfoPath>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Compile Include="$(GeneratedModInfoPath)" AutoGen="true" Visible="false" />
+    </ItemGroup>
+
+    <Target Name="ValidateRefs" BeforeTargets="ResolveReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Error
+            Condition="!Exists('$(RefsDir)\Assembly-CSharp.dll')"
+            Text="SPT 4.1.6 reference assemblies were not found in '$(RefsDir)'. Run build.ps1 (it extracts the supplied client-refs.zip) or place the managed assemblies in Refs\." />
+    </Target>
+
+    <Target Name="GenerateModInfo" BeforeTargets="CoreCompile" DependsOnTargets="ValidateRefs" Condition="'$(DesignTimeBuild)' != 'true'">
+        <MakeDir Directories="$(IntermediateOutputPath)Generated" />
+        <ItemGroup>
+            <GeneratedModInfoLines Include="// &lt;auto-generated /&gt;" />
+            <GeneratedModInfoLines Include="namespace AttachmentScrolling%3B" />
+            <GeneratedModInfoLines Include="internal static class ModInfo" />
+            <GeneratedModInfoLines Include="{" />
+            <GeneratedModInfoLines Include="    internal const string Guid = &quot;$(ModGuid)&quot;%3B" />
+            <GeneratedModInfoLines Include="    internal const string Name = &quot;$(ModDisplayName)&quot;%3B" />
+            <GeneratedModInfoLines Include="    internal const string Version = &quot;$(ModVersion)&quot;%3B" />
+            <GeneratedModInfoLines Include="    internal const string Author = &quot;$(ModAuthor)&quot;%3B" />
+            <GeneratedModInfoLines Include="    internal const string SourceRepository = &quot;$(ModSourceRepository)&quot;%3B" />
+            <GeneratedModInfoLines Include="}" />
+        </ItemGroup>
+        <WriteLinesToFile
+            File="$(GeneratedModInfoPath)"
+            Lines="@(GeneratedModInfoLines)"
+            Overwrite="true"
+            Encoding="UTF-8" />
+    </Target>
+
+    <Target Name="StageReleasePackage" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+        <MakeDir Directories="$(ReleaseRoot)\$(ClientReleaseFolder)" />
+        <Copy
+            SourceFiles="$(TargetPath)"
+            DestinationFiles="$(ReleaseRoot)\$(ClientReleaseFolder)\$(TargetFileName)"
+            SkipUnchangedFiles="true"
+            ContinueOnError="false" />
+        <Message
+            Text="Staged runtime package: $(ReleaseRoot)\$(ClientReleaseFolder)\$(TargetFileName)"
+            Importance="high" />
+    </Target>
+
+    <!-- Optional local deploy: only when an SPT 4.1.6 install path was provided. -->
+    <Target Name="DeployToSpt" AfterTargets="Build" Condition="'$(SPTPath)' != '' and Exists('$(SPTPath)\BepInEx\plugins')">
+        <MakeDir Directories="$(SPTPath)\BepInEx\plugins\$(ModDisplayName)" />
+        <Copy
+            SourceFiles="$(TargetPath)"
+            DestinationFolder="$(SPTPath)\BepInEx\plugins\$(ModDisplayName)"
+            SkipUnchangedFiles="true" />
+        <Message
+            Text="Deployed plugin to $(SPTPath)\BepInEx\plugins\$(ModDisplayName)"
+            Importance="high" />
+    </Target>
+</Project>

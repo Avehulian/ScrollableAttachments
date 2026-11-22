@@ -1,0 +1,75 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <!-- SPT 4.1.6 (SPTushonka 4.1.6) is the Mono / BepInEx 5 client. -->
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <AssemblyName>$(ModName)</AssemblyName>
+        <RootNamespace>AttachmentScrolling</RootNamespace>
+        <Product>$(ModDisplayName)</Product>
+        <Authors>$(ModAuthor)</Authors>
+        <RepositoryUrl>$(ModSourceRepository)</RepositoryUrl>
+        <Description>$(ModDisplayName) client plugin for SPT $(SupportedSptVersion).</Description>
+        <PackageId>$(ModName)</PackageId>
+        <Version>$(ModVersion)</Version>
+        <AssemblyVersion>$(ModVersion)</AssemblyVersion>
+        <FileVersion>$(ModVersion)</FileVersion>
+        <InformationalVersion>$(ModVersion)</InformationalVersion>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <LangVersion>latest</LangVersion>
+        <SPTModType>Client</SPTModType>
+        <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+        <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>SupportedSptVersion</_Parameter1>
+            <_Parameter2>$(SupportedSptVersion)</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
+    <!-- SPT 4.1.6 (Mono / BepInEx 5) reference assemblies staged in Refs\. -->
+    <ItemGroup>
+        <Reference Include="0Harmony">
+            <HintPath>$(RefsDir)\0Harmony.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Assembly-CSharp">
+            <HintPath>$(RefsDir)\Assembly-CSharp.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="BepInEx">
+            <HintPath>$(RefsDir)\BepInEx.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Sirenix.Serialization">
+            <HintPath>$(RefsDir)\Sirenix.Serialization.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="spt-reflection">
+            <HintPath>$(RefsDir)\spt-reflection.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine">
+            <HintPath>$(RefsDir)\UnityEngine.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.CoreModule">
+            <HintPath>$(RefsDir)\UnityEngine.CoreModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.InputLegacyModule">
+            <HintPath>$(RefsDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UI">
+            <HintPath>$(RefsDir)\UnityEngine.UI.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="UnityEngine.UIModule">
+            <HintPath>$(RefsDir)\UnityEngine.UIModule.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+</Project>
