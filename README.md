@@ -41,9 +41,14 @@ Requirements: .NET SDK (6.0+) and the SPT 4.1.6 managed reference assemblies
 (`client-refs.zip` or a local 4.1.6 install).
 
 ```powershell
-.\build.ps1 -RefsZip ..\client-refs.zip   # or: .\build.ps1 -SPTPath "G:\Games\SPTarkov-4.1.6"
+.\build.ps1 -RefsZip ..\client-refs.zip   # or: .\build.ps1 -SPTPath "<path-to-your-SPT-install>"
 ```
 
 Or double-click `build.cmd` (uses `client-refs.zip` from the repo root when present).
 
 See [PORT_NOTES.md](PORT_NOTES.md) for the full port details.
+
+## Credits
+
+* Original mod: **peinwastaken – [SPTScrollableAttachments](https://github.com/peinwastaken/SPTScrollableAttachments)**
+* This fork originates from `peinwastaken/SPTScrollableAttachments` and is ported to SPT 4.1.6.
