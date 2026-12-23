@@ -5,6 +5,7 @@ attachment lists are reachable instead of overflowing the menu.
 
 This is the **SPT 5.0.0 (SPTushonka 5.0.0)** build - the IL2CPP / BepInEx 6 client - ported from
 the original mod by [peinwastaken](https://github.com/peinwastaken/SPTScrollableAttachments).
+Version 3.0.x targets SPT 5.0.0; the previous SPT 4.1.6 port is preserved at tag `v2.2.0`.
 
 ## Features
 
