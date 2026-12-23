@@ -21,11 +21,25 @@ public class Plugin : BasePlugin
         // Patches the wheel-zoom postfix of Trader Modding if that mod is present (soft dependency).
         TraderModdingZoomPatch.TryInstall();
 
-        new EditBuildAwakePatch().Enable();
-        new WeaponModdingWakePatch().Enable();
-        new ScrollTriggerDisablePatch().Enable();
+        // Enable each patch separately: a shifted game method should disable one screen, not the
+        // whole plugin.
+        TryEnable(new EditBuildAwakePatch());
+        TryEnable(new WeaponModdingWakePatch());
+        TryEnable(new ScrollTriggerDisablePatch());
 
         ModulePatch.Summarise(ModInfo.Name);
         Logger.LogInfo($"{ModInfo.Name} {ModInfo.Version} loaded for SPT {ModInfo.SupportedSptVersion} (IL2CPP).");
+    }
+
+    private static void TryEnable(ModulePatch patch)
+    {
+        try
+        {
+            patch.Enable();
+        }
+        catch (System.Exception ex)
+        {
+            Logger?.LogError($"Failed to enable {patch.GetType().Name}: {ex.Message}");
+        }
     }
 }

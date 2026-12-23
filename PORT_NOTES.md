@@ -45,6 +45,9 @@ the new runtime and its interop layer rather than new features.
   resets the scroll position on the false→true edge — same behaviour, no interop risk.
 - **`Awake` is protected.** `EditBuildScreen.Awake` / `WeaponModdingScreen.Awake` are
   `protected virtual` in 5.0.0, so the patches look the method up by name instead of `nameof()`.
+- **Patches fail soft.** Each patch is enabled individually; a missing/changed target method is
+  logged (`Failed to enable …Patch`) and the remaining patches still run, so one moved screen
+  cannot take the whole plugin down.
 - **The plugin DLL references only game-supplied assemblies** (`BepInEx.Unity.IL2CPP 6.0.0.0`,
   `Il2CppInterop.Runtime 1.6.26.0`, `Il2Cppmscorlib 4.0.0.0`, `Assembly-CSharp 0.0.0.0`,
   `SPTushonka.Reflection 5.0.0.0`, `UnityEngine.*`) and nothing is copied next to the plugin.
