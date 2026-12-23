@@ -1,71 +1,99 @@
-# ScrollableAttachments — SPT 4.1.6 port notes
+# ScrollableAttachments — SPT 5.0.0 port notes
 
 Port of **ScrollableAttachments 2.0.0** (upstream: peinwastaken/SPTScrollableAttachments) to
-**SPT 4.1.6 (SPTushonka 4.1.6)** — the Mono / BepInEx 5 client line. Port version: **2.2.0**.
+**SPT 5.0.0 (SPTushonka 5.0.0)** — the IL2CPP / BepInEx 6 client. Port version: **3.0.2**.
 
-Status: **builds with 0 errors / 0 warnings against the supplied SPT 4.1.6 reference assemblies**
-(the install's `Assembly-CSharp.dll` hash matches `Refs/Assembly-CSharp.dll`), and the built plugin
-is deployed to the local 4.1.6 test install (`G:\Games\SPTarkov-4.1.6`).
+Status: **builds with 0 errors / 0 warnings against the supplied SPT 5.0.0 install** (reference
+assemblies: the install's own `BepInEx/interop` set, BepInEx 6 `core`, and
+`BepInEx/plugins/sptushonka/SPTushonka.Reflection.dll`). The built DLL is deployed to
+`BepInEx/plugins/pein-ScrollableAttachments/`.
 
 ## 1. What the mod does
 
-Makes the attachment `DropDownMenu` (weapon modding + edit build screens) scrollable: adds a
-`ScrollRect` to the menu root, re-hosts `_noneItemContainer` inside `_itemsContainer`, sets a
-`ContentSizeFitter` on the item grid, and suppresses `ScrollTrigger.OnScroll` while the pointer is
-over an open menu (so the wheel scrolls the list instead of changing the selected attachment).
+Unchanged from 2.x: the attachment `DropDownMenu` (weapon modding + edit build screens) gets a
+`ScrollRect` on its root, `_noneItemContainer` is re-hosted inside `_itemsContainer`, a
+`ContentSizeFitter` is put on the item grid, and `ScrollTrigger.OnScroll` is suppressed while the
+pointer is over an open menu (so the wheel scrolls the list instead of changing the selected
+attachment).
 
-## 2. What changed for 4.1.6
+## 2. What changed for 5.0.0
 
-The 2.0.0 feature set is unchanged; the port is about the 4.1.6 API surface and dependencies
-(plus the Trader Modding wheel-zoom fix from the 5.0 3.0.1 line, see below):
+SPT 5.0.0 moved the client from Mono / BepInEx 5 to **IL2CPP / BepInEx 6**, so the port is about
+the new runtime and its interop layer rather than new features.
 
-- **Target**: `netstandard2.1` against the supplied 4.1.6 managed assemblies (`client-refs.zip`:
-  `Assembly-CSharp.dll`, `BepInEx.dll`, `0Harmony.dll`, `spt-reflection.dll`, the UnityEngine
-  modules and `Sirenix.Serialization.dll`). `build.ps1` stages them into `Refs/` (git-ignored).
-- **Dependency removed**: upstream declared `[BepInDependency("com.arys.unitytoolkit", "2.0.2")]`
-  and used `ZLinq` (`AsValueEnumerable`) for two set operations. Neither UnityToolkit nor ZLinq is
-  part of the 4.1.6 client, so both are gone: the two LINQ queries are plain snapshot loops
-  (`SnapshotLiveComponents`), with identical behaviour.
-- **4.1.6 API re-verified** (Il2Cpp-free Mono reflection, all compile-checked and inspected in the
-  supplied `Assembly-CSharp.dll`):
-  - `EFT.UI.WeaponModding.DropDownMenu` (the type moved out of `EFT.UI` in this build) with public
-    fields `_itemsContainer` / `_noneItemContainer`, `Open` property and a real
-    `event Action<ModdingScreenSlotView> OnMenuOpen` — the component subscribes/unsubscribes with
-    `+=` / `-=` as in the original.
-  - `EFT.UI.ItemObserveScreen<,>` still owns `public DropDownMenu _menu`, inherited by
-    `EFT.UI.EditBuildScreen` and `EFT.UI.WeaponModding.WeaponModdingScreen`.
-  - `EFT.UI.EditBuildScreen.Awake` / `WeaponModdingScreen.Awake` are still the patch targets;
-    `EFT.UI.ScrollTrigger.OnScroll(PointerEventData eventData)` is unchanged (prefix returns `false`
-    to skip the original).
-  - `EFT.UI.UIElement.RectTransform` is available to the postfixes.
-- **Version**: `2.2.0` (upstream 2.0.0 feature set, retargeted to 4.1.6, plus the Trader Modding
-  wheel-zoom fix).
+| Concern | SPT 4.1.6 (2.2.0) | SPT 5.0.0 (3.0.2) |
+|---|---|---|
+| Target framework | `netstandard2.1` | `net10.0` |
+| Plugin base | `BaseUnityPlugin` + `Awake()` | `BepInEx.Unity.IL2CPP.BasePlugin` + `Load()` |
+| References | staged Mono `Assembly-CSharp.dll` etc. in `Refs/` | live install: `BepInEx/core`, `BepInEx/interop`, `BepInEx/plugins/sptushonka` |
+| Patch helper | `SPT.Reflection.Patching.ModulePatch` | `SPTushonka.Reflection.Patching.ModulePatch` |
+| Game fields | plain fields (`DropDownMenu._itemsContainer`) | Il2CppInterop properties (`get__itemsContainer`) |
+| Component creation | `gameObject.AddComponent<T>()` | `AddComponent(Il2CppType.Of<T>()).TryCast<T>()` |
+| Menu-open reset | `DropDownMenu.OnMenuOpen += …` | poll `DropDownMenu.Open` in `LateUpdate` |
 
-### Compatibility: Trader Modding wheel-zoom (2.2.0, backported from 3.0.1)
+### IL2CPP-specific changes
 
-Choo² Trader Modding zooms the weapon preview from raw `Input.mouseScrollDelta` in a postfix of
-`ItemObserveScreen<EditBuildScreen..., EditBuildScreen>.Update` — that path never goes through the
-event system, so the `ScrollTrigger` suppression can't stop it: scrolling the attachment list also
-zoomed the weapon. `Patches/TraderModdingZoomPatch.cs` detours Trader Modding's
-`ItemObserveScreenPatch.Postfix` and skips it whenever the mouse is over one of our open menus, so
-the wheel only drives the list. Zooming over the weapon preview itself is untouched.
+- **Component injection.** `AttachmentScrollComponent` is a `MonoBehaviour`; it is added through
+  `Il2CppType.Of<T>()` (which registers the mono type in the il2cpp domain) and cast back with
+  `TryCast<T>()`.
+- **No `as` casts on il2cpp objects.** `menu.transform as RectTransform` returns `null` in IL2CPP
+  because the managed wrapper is a `Transform`; the component uses `TryCast<RectTransform>()`
+  instead.
+- **Event subscription removed.** `DropDownMenu.OnMenuOpen` is an il2cpp event
+  (`Il2CppSystem.Action<ModdingScreenSlotView>` backing field), so subscribing from a managed
+  plugin needs delegate marshalling. The component polls the `Open` property in `LateUpdate` and
+  resets the scroll position on the false→true edge — same behaviour, no interop risk.
+- **`Awake` is protected.** `EditBuildScreen.Awake` / `WeaponModdingScreen.Awake` are
+  `protected virtual` in 5.0.0, so the patches look the method up by name instead of `nameof()`.
+- **The plugin DLL references only game-supplied assemblies** (`BepInEx.Unity.IL2CPP 6.0.0.0`,
+  `Il2CppInterop.Runtime 1.6.26.0`, `Il2Cppmscorlib 4.0.0.0`, `Assembly-CSharp 0.0.0.0`,
+  `SPTushonka.Reflection 5.0.0.0`, `UnityEngine.*`) and nothing is copied next to the plugin.
 
-Verified against the supplied 4.1 Trader Modding build (**2.1.2**, `com.choochoo.tradermodding`):
-the target is `public static void TraderModding.ItemObserveScreenPatch.Postfix(...)`, and its body
-is the same raw-wheel zoom as the 5.0 line. The shim is a soft dependency — installed only when
-that type exists, retried from `Attach` in case load order flips, one warning (then idle) if the
-patch shape ever changes.
+### API surface (verified by reflection on the shipped interop assemblies)
 
-## 3. Runtime verification needed
+| Concern | Value |
+|---|---|
+| Menu type | `EFT.UI.WeaponModding.DropDownMenu : EFT.UI.UIElement` |
+| Containers | `RectTransform _itemsContainer`, `RectTransform _noneItemContainer` |
+| Menu state | `bool Open` (property) |
+| Screen field | `EFT.UI.ItemObserveScreen<TController, TScreen>._menu` : `DropDownMenu` |
+| Screen roots | `EFT.UI.EditBuildScreen`, `EFT.UI.WeaponModding.WeaponModdingScreen` |
+| Awake | `protected virtual void Awake()` on both screens |
+| Wheel suppression | `EFT.UI.ScrollTrigger.OnScroll(PointerEventData)` |
+| Root rect | `EFT.UI.UIElement.RectTransform` |
+| Slot view | `EFT.UI.WeaponModding.ModdingScreenSlotView` (moved under `WeaponModding`) |
+| Unity UI | `ScrollRect`, `GridLayoutGroup`, `ContentSizeFitter`, `RectMask2D`, `LayoutRebuilder` in `UnityEngine.UI`; `RectTransformUtility`, `Canvas` in `UnityEngine.UIModule`; `Input.mousePosition` in `UnityEngine.InputLegacyModule` |
 
-1. Open a weapon on the modding screen (hideout workbench) or an edit-build screen — the menu should
-   become a scrolling grid with the configured columns/height.
+## 3. Runtime verification checklist
+
+1. Open a weapon on the hideout workbench modding screen, or an edit-build screen — the attachment
+   menu becomes a scrolling grid with the configured columns/height.
 2. Wheel over the open menu scrolls the list; the selected attachment does not change.
-3. Menu re-opens at the top of the list.
+3. Re-opening the menu starts at the top of the list.
 4. F12 settings apply live.
-5. With Trader Modding 2.1.2 loaded: scroll with the pointer over the open list — the list scrolls
-   and the weapon must **not** zoom; scroll over the weapon preview — the weapon still zooms. The log
-   should contain
+5. `BepInEx/LogOutput.log` contains
+   `ScrollableAttachments 3.0.2 loaded for SPT 5.0.0 (IL2CPP).`
+   and **no** `Unable to enable scrollable attachments …` error.
+6. If *Choo² Trader Modding* is installed: scrolling over the open list must not zoom the weapon
+   preview; over the preview it still zooms. The log then contains
    `Trader Modding compatibility: weapon zoom is suppressed while scrolling over the attachment list.`
-6. Watch `BepInEx/LogOutput.log` for `Unable to enable scrollable attachments ...` — that message
-   means the dropdown prefab differs and names the exact missing piece.
+
+`Unable to enable scrollable attachments …` names the exact missing piece (RectTransform,
+`_itemsContainer`, `_noneItemContainer` or the `GridLayoutGroup`), which is what to check first if
+the 5.0.0 dropdown prefab layout changed.
+
+## 4. Build notes
+
+- `build.ps1` requires a full SPT 5.0.0 install (`-SPTPath`, `SPT_PATH`, or the default
+  `C:\SPTarkov-5.0.0`), validates the required interop/BepInEx/SPTushonka assemblies, builds, stages
+  `Release/BepInEx/plugins/pein-ScrollableAttachments/` and (unless `-NoDeploy`) copies the DLL into
+  the install.
+- `Directory.Build.props` keeps the version and the SPT line in one place.
+- `Directory.Build.targets` fails fast with a readable message when `SPTPath` does not point at a
+  5.0.0 install.
+
+## 5. Versioning
+
+- **3.0.2** — SPT 5.0.0 release retarget (stable client, IL2CPP). The 3.0.x line is the SPT 5.0
+  port; 2.2.0 was the SPT 4.1.6 port.
+- **2.2.0** — SPT 4.1.6 port (upstream 2.0.0 feature set + Trader Modding wheel-zoom fix).

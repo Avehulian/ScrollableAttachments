@@ -428,10 +428,6 @@ FodyWeavers.xsd
 *.msp
 
 .idea/
-# SPT 4.1.6 reference assemblies staged from client-refs.zip / a local install (see build.ps1).
-Refs/
-client-refs.zip
-
 # Release staging output.
 Release/
 

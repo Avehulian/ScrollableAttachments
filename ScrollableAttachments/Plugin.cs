@@ -2,17 +2,19 @@ using AttachmentScrolling.Config;
 using AttachmentScrolling.Patches;
 using BepInEx;
 using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using SPTushonka.Reflection.Patching;
 
 namespace AttachmentScrolling;
 
 [BepInPlugin(ModInfo.Guid, ModInfo.Name, ModInfo.Version)]
-public class Plugin : BaseUnityPlugin
+public class Plugin : BasePlugin
 {
-    internal static new ManualLogSource Logger;
+    internal static ManualLogSource Logger;
 
-    private void Awake()
+    public override void Load()
     {
-        Logger = base.Logger;
+        Logger = Log;
 
         GeneralConfig.Initialize(Config);
 
@@ -22,5 +24,8 @@ public class Plugin : BaseUnityPlugin
         new EditBuildAwakePatch().Enable();
         new WeaponModdingWakePatch().Enable();
         new ScrollTriggerDisablePatch().Enable();
+
+        ModulePatch.Summarise(ModInfo.Name);
+        Logger.LogInfo($"{ModInfo.Name} {ModInfo.Version} loaded for SPT {ModInfo.SupportedSptVersion} (IL2CPP).");
     }
 }

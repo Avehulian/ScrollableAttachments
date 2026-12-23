@@ -3,12 +3,23 @@ using AttachmentScrolling.Config;
 using AttachmentScrolling.Patches;
 using EFT.UI;
 using EFT.UI.WeaponModding;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.Attributes;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AttachmentScrolling.Components;
 
+/// <summary>
+/// Turns an attachment <see cref="DropDownMenu"/> into a scrolling grid.
+///
+/// SPT 5.0.0 runs on IL2CPP, so everything here goes through Il2CppInterop: the component is
+/// injected into the il2cpp domain by <see cref="Il2CppType"/>, and game fields that were plain
+/// fields in the Mono build (for example <c>DropDownMenu._itemsContainer</c>) are properties now.
+/// The menu-open notification is polled instead of subscribing to <c>DropDownMenu.OnMenuOpen</c>,
+/// which avoids marshalling a managed delegate into an il2cpp event.
+/// </summary>
 public sealed class AttachmentScrollComponent : MonoBehaviour
 {
     private static readonly HashSet<AttachmentScrollComponent> LiveComponents = new();
@@ -26,7 +37,9 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
     private bool _initialized;
     private bool _resetAfterLayout;
     private bool _reportedSetupError;
+    private bool _menuWasOpen;
 
+    [HideFromIl2Cpp]
     public static AttachmentScrollComponent Attach(DropDownMenu menu, Transform screenRoot)
     {
         if (menu == null)
@@ -38,7 +51,15 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         AttachmentScrollComponent component = menu.GetComponent<AttachmentScrollComponent>();
         if (component == null)
         {
-            component = menu.gameObject.AddComponent<AttachmentScrollComponent>();
+            component = menu.gameObject
+                .AddComponent(Il2CppType.Of<AttachmentScrollComponent>())
+                .TryCast<AttachmentScrollComponent>();
+        }
+
+        if (component == null)
+        {
+            LogError($"Could not add the scroll component to '{menu.name}'.");
+            return null;
         }
 
         // Trader Modding may have been loaded after us; (re)try the wheel-zoom compatibility shim.
@@ -48,6 +69,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         return component;
     }
 
+    [HideFromIl2Cpp]
     public static void ApplySettings()
     {
         foreach (AttachmentScrollComponent component in SnapshotLiveComponents())
@@ -59,6 +81,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         }
     }
 
+    [HideFromIl2Cpp]
     public static bool IsScrollSuppressed(ScrollTrigger trigger, PointerEventData eventData)
     {
         if (trigger == null || eventData == null)
@@ -79,6 +102,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
 
     // Settings changes and scroll input can run Unity callbacks that mutate the live set;
     // work on a snapshot instead of iterating the HashSet directly.
+    [HideFromIl2Cpp]
     private static AttachmentScrollComponent[] SnapshotLiveComponents()
     {
         AttachmentScrollComponent[] components = new AttachmentScrollComponent[LiveComponents.Count];
@@ -90,6 +114,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
     /// True while the mouse pointer is over one of our open attachment menus. The Trader Modding
     /// compatibility shim uses this to keep raw wheel input from zooming the weapon preview.
     /// </summary>
+    [HideFromIl2Cpp]
     public static bool IsPointerOverOpenMenu()
     {
         foreach (AttachmentScrollComponent component in SnapshotLiveComponents())
@@ -103,6 +128,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         return false;
     }
 
+    [HideFromIl2Cpp]
     private static void LogError(string message)
     {
         if (Plugin.Logger != null)
@@ -111,6 +137,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         }
     }
 
+    [HideFromIl2Cpp]
     private void Initialize(DropDownMenu menu, Transform screenRoot)
     {
         if (_initialized)
@@ -120,7 +147,9 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
 
         _menu = menu;
         _screenRoot = screenRoot != null ? screenRoot : menu.transform.root;
-        _menuRect = menu.transform as RectTransform;
+        // In IL2CPP the managed wrapper of menu.transform is a Transform; 'as' would return null
+        // even though the native object is a RectTransform, so ask il2cpp for the real type.
+        _menuRect = menu.transform.TryCast<RectTransform>();
         _itemsContainer = menu._itemsContainer;
         _noneItemContainer = menu._noneItemContainer;
 
@@ -192,19 +221,14 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         _contentGrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
 
         _pointerCamera = ResolvePointerCamera();
-        _menu.OnMenuOpen += HandleMenuOpen;
         LiveComponents.Add(this);
         _initialized = true;
+        _menuWasOpen = IsMenuOpen();
 
         ApplyCurrentSettings();
     }
 
-    private void HandleMenuOpen(ModdingScreenSlotView _)
-    {
-        ResetScrollPosition();
-        _resetAfterLayout = true;
-    }
-
+    [HideFromIl2Cpp]
     private void ApplyCurrentSettings()
     {
         if (GeneralConfig.ScrollSpeed != null)
@@ -223,6 +247,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         }
     }
 
+    [HideFromIl2Cpp]
     public void SetScrollSpeed(float speed)
     {
         if (_scrollRect != null)
@@ -231,6 +256,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         }
     }
 
+    [HideFromIl2Cpp]
     public void SetGridColumns(int columns)
     {
         if (_contentGrid == null)
@@ -242,6 +268,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         LayoutRebuilder.MarkLayoutForRebuild(_itemsContainer);
     }
 
+    [HideFromIl2Cpp]
     public void SetViewHeight(float height)
     {
         if (_menuRect == null)
@@ -252,9 +279,10 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         _menuRect.sizeDelta = new Vector2(_menuRect.sizeDelta.x, Mathf.Max(0f, height));
     }
 
+    [HideFromIl2Cpp]
     private bool IsPointerOverOpenMenu(ScrollTrigger trigger, PointerEventData eventData)
     {
-        if (!_initialized || _menu == null || !_menu.Open || !_menu.gameObject.activeInHierarchy)
+        if (!_initialized || !IsMenuOpen())
         {
             return false;
         }
@@ -275,19 +303,27 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
             eventData.enterEventCamera);
     }
 
+    [HideFromIl2Cpp]
     private static bool IsWithinRoot(Transform target, Transform root)
     {
         return target == root || target.IsChildOf(root);
     }
 
-    private bool IsPointerOverMenu()
+    [HideFromIl2Cpp]
+    private bool IsMenuOpen()
     {
-        if (_menu == null || !_menu.Open || !_menu.gameObject.activeInHierarchy)
+        if (_menu == null || !_menu.gameObject.activeInHierarchy)
         {
             return false;
         }
 
-        if (_menuRect == null || !_menuRect.gameObject.activeInHierarchy)
+        return _menu.Open;
+    }
+
+    [HideFromIl2Cpp]
+    private bool IsPointerOverMenu()
+    {
+        if (!IsMenuOpen() || _menuRect == null || !_menuRect.gameObject.activeInHierarchy)
         {
             return false;
         }
@@ -299,6 +335,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
             _pointerCamera);
     }
 
+    [HideFromIl2Cpp]
     private Camera ResolvePointerCamera()
     {
         Canvas canvas = _menuRect.GetComponentInParent<Canvas>();
@@ -320,7 +357,23 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!_resetAfterLayout || !_initialized || _scrollRect == null)
+        if (!_initialized || _scrollRect == null)
+        {
+            return;
+        }
+
+        // Reset to the top whenever the menu is (re)opened. Polling the Open property replaces the
+        // 4.x OnMenuOpen subscription: il2cpp events need delegate marshalling, and a missed event
+        // would leave the list scrolled wherever it was last time.
+        bool open = IsMenuOpen();
+        if (open && !_menuWasOpen)
+        {
+            _resetAfterLayout = true;
+        }
+
+        _menuWasOpen = open;
+
+        if (!_resetAfterLayout)
         {
             return;
         }
@@ -330,6 +383,7 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
         ResetScrollPosition();
     }
 
+    [HideFromIl2Cpp]
     private void ResetScrollPosition()
     {
         if (_scrollRect == null)
@@ -351,19 +405,15 @@ public sealed class AttachmentScrollComponent : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (_menu != null)
-        {
-            _menu.OnMenuOpen -= HandleMenuOpen;
-        }
-
         LiveComponents.Remove(this);
     }
 
+    [HideFromIl2Cpp]
     private bool FailInitialization(string reason)
     {
         if (!_reportedSetupError)
         {
-            LogError($"Unable to enable scrollable attachments for '{name}': {reason}. Check the SPT 4.1 attachment dropdown prefab.");
+            LogError($"Unable to enable scrollable attachments for '{name}': {reason}. Check the SPT {ModInfo.SupportedSptVersion} attachment dropdown prefab.");
             _reportedSetupError = true;
         }
 

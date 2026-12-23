@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <!-- SPT 4.1.6 (SPTushonka 4.1.6) is the Mono / BepInEx 5 client. -->
-        <TargetFramework>netstandard2.1</TargetFramework>
+        <!-- SPT 5.0.0 (SPTushonka 5.0.0) is the IL2CPP / BepInEx 6 client. -->
+        <TargetFramework>net10.0</TargetFramework>
         <AssemblyName>$(ModName)</AssemblyName>
         <RootNamespace>AttachmentScrolling</RootNamespace>
         <Product>$(ModDisplayName)</Product>
@@ -20,6 +20,10 @@
         <SPTModType>Client</SPTModType>
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
+        <!-- The SPT assemblies are supplied by the game at runtime; never copy them next to the plugin. -->
+        <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+        <!-- Il2CppInterop marks game members obsolete when they shadow System types; harmless here. -->
+        <NoWarn>$(NoWarn);CS0618</NoWarn>
     </PropertyGroup>
 
     <ItemGroup>
@@ -29,46 +33,82 @@
         </AssemblyAttribute>
     </ItemGroup>
 
-    <!-- SPT 4.1.6 (Mono / BepInEx 5) reference assemblies staged in Refs\. -->
+    <!-- BepInEx 6 (IL2CPP) and Il2CppInterop.Runtime from the install's BepInEx\core. -->
     <ItemGroup>
         <Reference Include="0Harmony">
-            <HintPath>$(RefsDir)\0Harmony.dll</HintPath>
+            <HintPath>$(BepInExCoreDir)\0Harmony.dll</HintPath>
             <Private>false</Private>
         </Reference>
+        <Reference Include="BepInEx.Core">
+            <HintPath>$(BepInExCoreDir)\BepInEx.Core.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="BepInEx.Unity.Common">
+            <HintPath>$(BepInExCoreDir)\BepInEx.Unity.Common.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="BepInEx.Unity.IL2CPP">
+            <HintPath>$(BepInExCoreDir)\BepInEx.Unity.IL2CPP.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Il2CppInterop.Runtime">
+            <HintPath>$(BepInExCoreDir)\Il2CppInterop.Runtime.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <!-- SPT 5.0.0 client patching/reflection helpers. -->
+    <ItemGroup>
+        <Reference Include="SPTushonka.Reflection">
+            <HintPath>$(SptPluginDir)\SPTushonka.Reflection.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <!-- Il2CppInterop-generated game and Unity assemblies from the install's BepInEx\interop. -->
+    <ItemGroup>
         <Reference Include="Assembly-CSharp">
-            <HintPath>$(RefsDir)\Assembly-CSharp.dll</HintPath>
+            <HintPath>$(InteropDir)\Assembly-CSharp.dll</HintPath>
             <Private>false</Private>
         </Reference>
-        <Reference Include="BepInEx">
-            <HintPath>$(RefsDir)\BepInEx.dll</HintPath>
+        <Reference Include="Il2Cppmscorlib">
+            <HintPath>$(InteropDir)\Il2Cppmscorlib.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Il2CppSystem">
+            <HintPath>$(InteropDir)\Il2CppSystem.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Il2CppSystem.Core">
+            <HintPath>$(InteropDir)\Il2CppSystem.Core.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="Sirenix.Serialization">
-            <HintPath>$(RefsDir)\Sirenix.Serialization.dll</HintPath>
+            <HintPath>$(InteropDir)\Sirenix.Serialization.dll</HintPath>
             <Private>false</Private>
         </Reference>
-        <Reference Include="spt-reflection">
-            <HintPath>$(RefsDir)\spt-reflection.dll</HintPath>
+        <Reference Include="Sirenix.Utilities">
+            <HintPath>$(InteropDir)\Sirenix.Utilities.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine">
-            <HintPath>$(RefsDir)\UnityEngine.dll</HintPath>
+            <HintPath>$(InteropDir)\UnityEngine.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.CoreModule">
-            <HintPath>$(RefsDir)\UnityEngine.CoreModule.dll</HintPath>
+            <HintPath>$(InteropDir)\UnityEngine.CoreModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.InputLegacyModule">
-            <HintPath>$(RefsDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+            <HintPath>$(InteropDir)\UnityEngine.InputLegacyModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.UI">
-            <HintPath>$(RefsDir)\UnityEngine.UI.dll</HintPath>
+            <HintPath>$(InteropDir)\UnityEngine.UI.dll</HintPath>
             <Private>false</Private>
         </Reference>
         <Reference Include="UnityEngine.UIModule">
-            <HintPath>$(RefsDir)\UnityEngine.UIModule.dll</HintPath>
+            <HintPath>$(InteropDir)\UnityEngine.UIModule.dll</HintPath>
             <Private>false</Private>
         </Reference>
     </ItemGroup>

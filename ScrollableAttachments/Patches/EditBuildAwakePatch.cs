@@ -1,7 +1,7 @@
 using AttachmentScrolling.Components;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using System.Reflection;
 
 namespace AttachmentScrolling.Patches;
@@ -10,7 +10,8 @@ public class EditBuildAwakePatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()
     {
-        return AccessTools.Method(typeof(EditBuildScreen), nameof(EditBuildScreen.Awake));
+        // Awake is protected in SPT 5.0.0, so nameof() cannot be used from outside the screen.
+        return AccessTools.Method(typeof(EditBuildScreen), "Awake");
     }
 
     [PatchPostfix]

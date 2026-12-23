@@ -7,10 +7,17 @@
         <Compile Include="$(GeneratedModInfoPath)" AutoGen="true" Visible="false" />
     </ItemGroup>
 
+    <!-- The IL2CPP reference assemblies only exist inside a real SPT 5.0.0 install. -->
     <Target Name="ValidateRefs" BeforeTargets="ResolveReferences" Condition="'$(DesignTimeBuild)' != 'true'">
         <Error
-            Condition="!Exists('$(RefsDir)\Assembly-CSharp.dll')"
-            Text="SPT 4.1.6 reference assemblies were not found in '$(RefsDir)'. Run build.ps1 (it extracts the supplied client-refs.zip) or place the managed assemblies in Refs\." />
+            Condition="!Exists('$(InteropDir)\Assembly-CSharp.dll')"
+            Text="SPT 5.0.0 interop assemblies were not found in '$(InteropDir)'. Point the build at a real SPT 5.0.0 install: build.ps1 -SPTPath &lt;install&gt;, /p:SPTPath=&lt;install&gt;, or the SPT_PATH environment variable." />
+        <Error
+            Condition="!Exists('$(BepInExCoreDir)\BepInEx.Unity.IL2CPP.dll')"
+            Text="BepInEx 6 (IL2CPP) was not found in '$(BepInExCoreDir)'. Is '$(SPTPath)' an SPT 5.0.0 install?" />
+        <Error
+            Condition="!Exists('$(SptPluginDir)\SPTushonka.Reflection.dll')"
+            Text="SPTushonka.Reflection.dll was not found in '$(SptPluginDir)'. Is '$(SPTPath)' an SPT 5.0.0 install with the SPTushonka client plugins?" />
     </Target>
 
     <Target Name="GenerateModInfo" BeforeTargets="CoreCompile" DependsOnTargets="ValidateRefs" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -25,6 +32,7 @@
             <GeneratedModInfoLines Include="    internal const string Version = &quot;$(ModVersion)&quot;%3B" />
             <GeneratedModInfoLines Include="    internal const string Author = &quot;$(ModAuthor)&quot;%3B" />
             <GeneratedModInfoLines Include="    internal const string SourceRepository = &quot;$(ModSourceRepository)&quot;%3B" />
+            <GeneratedModInfoLines Include="    internal const string SupportedSptVersion = &quot;$(SupportedSptVersion)&quot;%3B" />
             <GeneratedModInfoLines Include="}" />
         </ItemGroup>
         <WriteLinesToFile
@@ -46,8 +54,8 @@
             Importance="high" />
     </Target>
 
-    <!-- Optional local deploy: only when an SPT 4.1.6 install path was provided. -->
-    <Target Name="DeployToSpt" AfterTargets="Build" Condition="'$(SPTPath)' != '' and Exists('$(SPTPath)\BepInEx\plugins')">
+    <!-- Optional local deploy into the SPT 5.0.0 install (build.ps1 enables this by default). -->
+    <Target Name="DeployToSpt" AfterTargets="Build" Condition="'$(DeployToSpt)' == 'true' and Exists('$(SPTPath)\BepInEx\plugins')">
         <MakeDir Directories="$(SPTPath)\BepInEx\plugins\$(ModDisplayName)" />
         <Copy
             SourceFiles="$(TargetPath)"
