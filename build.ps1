@@ -16,7 +16,12 @@ if ([string]::IsNullOrWhiteSpace($SPTPath)) {
     $SPTPath = 'C:\SPTarkov-5.0.0'
 }
 
-$install = (Resolve-Path -LiteralPath $SPTPath.Trim().Trim('"') -ErrorAction Stop).Path
+$SPTPath = $SPTPath.Trim().Trim('"')
+if (-not (Test-Path -LiteralPath $SPTPath -PathType Container)) {
+    throw "SPT 5.0.0 install not found at '$SPTPath'. Pass -SPTPath <path-to-your-SPT-install>."
+}
+
+$install = (Resolve-Path -LiteralPath $SPTPath -ErrorAction Stop).Path
 Write-Host "Using SPT 5.0.0 install: $install"
 
 # SPT 5.0.0 is an IL2CPP build: the plugin compiles against the Il2CppInterop assemblies the
